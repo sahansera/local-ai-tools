@@ -57,7 +57,7 @@ jobs:
 
       - name: Download snapshots from successful refresh
         if: github.event_name == 'workflow_run'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: registry-snapshots
           path: generated
