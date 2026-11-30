@@ -29,7 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit:dependencies
       - name: Restore last validated snapshots
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             generated/lmstudio-discovery.json
@@ -51,7 +51,7 @@ jobs:
           pnpm verify:web
       - name: Save last-known-good snapshots after build verification
         if: steps.refresh.outputs.status == 'fresh'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             generated/lmstudio-discovery.json
