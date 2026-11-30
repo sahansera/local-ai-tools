@@ -59,7 +59,7 @@ jobs:
             generated/mcp-registry.json
           key: registries-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish validated snapshots for this run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: registry-snapshots
           retention-days: 30
