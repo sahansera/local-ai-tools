@@ -29,6 +29,13 @@ jobs:
           node-version: 22
           package-manager-cache: false
 
+      - name: Generate security lockfile (temporary diagnostic)
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          echo LOCKFILE_PATCH_BEGIN
+          git diff --no-color -- pnpm-lock.yaml
+          echo LOCKFILE_PATCH_END
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
