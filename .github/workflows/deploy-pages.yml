@@ -65,6 +65,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Restore last-known-good snapshots for code deployments
+        id: restore
         if: github.event_name != 'workflow_run'
         uses: actions/cache/restore@v4
         with:
@@ -72,9 +73,13 @@ jobs:
             generated/lmstudio-discovery.json
             generated/lmstudio-enriched.json
             generated/mcp-registry.json
-          key: registries-v1-deploy-${{ github.run_id }}
+          key: registries-v1-deploy-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: registries-v1-
-          fail-on-cache-miss: true
+
+      - name: Refresh registries when no snapshot cache exists
+        id: refresh
+        if: github.event_name != 'workflow_run' && steps.restore.outputs.cache-matched-key == ''
+        run: pnpm refresh:registries
 
       - name: Validate complete nonempty snapshots
         run: pnpm validate:registries
@@ -89,6 +94,16 @@ jobs:
         env:
           SITE_BASE: ${{ vars.SITE_BASE || '/local-ai-tools' }}
         run: pnpm verify:web
+
+      - name: Save bootstrapped snapshots after build verification
+        if: steps.refresh.outputs.status == 'fresh'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            generated/lmstudio-discovery.json
+            generated/lmstudio-enriched.json
+            generated/mcp-registry.json
+          key: ${{ steps.restore.outputs.cache-primary-key }}
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5

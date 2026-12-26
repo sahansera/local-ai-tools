@@ -10,9 +10,9 @@ The entire candidate dataset must pass structural validation, contain both nonem
 
 Only after catalogue validation, a full build and route verification does the workflow save a new last-known-good cache and upload the run's snapshot artifact. Failed candidates never update that cache. Restoring a snapshot never changes its fetch date. Cache/artifact eviction can happen; neither is permanent storage.
 
-`Deploy GitHub Pages` runs on main changes, manually, or after a successful main-branch refresh. A refresh-triggered deployment uses that exact run's artifact. Code deployments use the latest validated main-branch cache. Both validate snapshots again and retain the existing reusable CI dependency audit and code checks. Deployment never contacts upstream registries. A missing, invalid, empty or expired snapshot stops deployment, leaving the previously deployed site in place.
+`Deploy GitHub Pages` runs on main changes, manually, or after a successful main-branch refresh. A refresh-triggered deployment uses that exact run's artifact. Code deployments use the latest validated main-branch cache when available. On a cache miss, they run the same transactional registry refresh and save the resulting snapshots only after validation, a successful build and route verification. Both paths retain the reusable CI dependency audit and code checks. A failed cold-start refresh, invalid, empty or expired snapshot stops deployment, leaving the previously deployed site in place.
 
-After merging this workflow for the first time, run **Refresh registries** manually to seed the cache and trigger the first deployment. The initial main push may fail deployment because no validated snapshot cache exists yet. No repository settings need to change.
+A first deployment or cache eviction no longer requires a separate manual refresh to seed the cache. **Refresh registries** can still be run manually to fetch fresh data and trigger deployment. No repository settings need to change.
 
 The homepage and browse JSON expose per-source fetch dates. The page labels snapshots older than two days as delayed at build time; the ISO fetch date remains visible even on a long-lived deployment. This is upstream fetch freshness, not an upstream tool release date or runtime verification.
 
