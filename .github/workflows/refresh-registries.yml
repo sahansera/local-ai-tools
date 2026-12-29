@@ -39,6 +39,8 @@ jobs:
           restore-keys: registries-v1-
       - name: Refresh atomically or retain valid snapshots
         id: refresh
+        env:
+          MCP_REGISTRY_MAX_PAGES: ${{ vars.MCP_REGISTRY_MAX_PAGES || '5000' }}
         run: pnpm refresh:registries
       - run: pnpm validate:registries
       - run: pnpm validate:catalog
