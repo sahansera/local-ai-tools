@@ -79,6 +79,8 @@ jobs:
       - name: Refresh registries when no snapshot cache exists
         id: refresh
         if: github.event_name != 'workflow_run' && steps.restore.outputs.cache-matched-key == ''
+        env:
+          MCP_REGISTRY_MAX_PAGES: ${{ vars.MCP_REGISTRY_MAX_PAGES || '5000' }}
         run: pnpm refresh:registries
 
       - name: Validate complete nonempty snapshots

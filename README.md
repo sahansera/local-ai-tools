@@ -193,6 +193,8 @@ pnpm discover:mcp
 
 The generated snapshot is written to `generated/mcp-registry.json` and remains ignored by Git.
 
+The importer requests 100 records per page and defaults to a safety cap of 5,000 pages. For larger registries, set `MCP_REGISTRY_MAX_PAGES` to an integer between 1 and 20,000 (for example, `MCP_REGISTRY_MAX_PAGES=8000 pnpm discover:mcp`). The scheduled refresh and Pages cache-miss refresh also accept the `MCP_REGISTRY_MAX_PAGES` GitHub Actions repository variable. An unfinished cursor at the page limit fails the refresh rather than publishing a partial snapshot; repeated cursors and malformed responses remain errors.
+
 Ingestion preserves factual upstream information such as version, package registry type, transports, repository/homepage links, and Registry status. LM Studio-specific compatibility is calculated separately so Registry presence is never misrepresented as guaranteed LM Studio compatibility.
 
 </details>

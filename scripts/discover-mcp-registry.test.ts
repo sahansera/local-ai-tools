@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchMcpRegistry } from "./discover-mcp-registry.ts";
+import {
+  fetchMcpRegistry,
+  parseMcpRegistryMaxPages,
+} from "./discover-mcp-registry.ts";
 import { evaluateLmStudioCompatibility } from "../apps/web/src/lib/lmstudio-mcp.ts";
 
 test("fetchMcpRegistry follows cursors, requests latest versions, and removes deleted entries", async () => {
@@ -73,6 +76,101 @@ test("fetchMcpRegistry follows cursors, requests latest versions, and removes de
   assert.equal(new URL(requested[0]).searchParams.get("version"), "latest");
   assert.equal(new URL(requested[0]).searchParams.get("limit"), "100");
   assert.equal(new URL(requested[1]).searchParams.get("cursor"), "next-page");
+});
+
+const TEST_REGISTRY_URL = "https://registry.example.test";
+
+function paginatedRegistry(totalPages: number) {
+  let requests = 0;
+  const fetcher: typeof fetch = async (input) => {
+    requests++;
+    assert.ok(requests <= totalPages, "unexpected extra page request");
+    const url = new URL(input.toString());
+    assert.equal(
+      url.searchParams.get("cursor"),
+      requests === 1 ? null : `page-${requests}`,
+    );
+    const nextCursor =
+      requests < totalPages ? `page-${requests + 1}` : undefined;
+    return new Response(
+      JSON.stringify({
+        servers: [
+          {
+            server: {
+              name: `io.example/server-${requests}`,
+              description: "Test server",
+              version: "1.0.0",
+            },
+          },
+        ],
+        metadata: { nextCursor },
+      }),
+    );
+  };
+  return { fetcher, requestCount: () => requests };
+}
+
+test("fetchMcpRegistry completes registries larger than the former 1000-page limit", async () => {
+  const { fetcher, requestCount } = paginatedRegistry(1001);
+  const result = await fetchMcpRegistry(fetcher, TEST_REGISTRY_URL);
+
+  assert.equal(requestCount(), 1001);
+  assert.equal(result.length, 1001);
+  assert.ok(
+    result.some((entry) => entry.server.name === "io.example/server-1001"),
+  );
+});
+
+test("a registry ending exactly at the configured page limit succeeds", async () => {
+  const { fetcher, requestCount } = paginatedRegistry(2);
+  const result = await fetchMcpRegistry(fetcher, TEST_REGISTRY_URL, 2);
+
+  assert.equal(result.length, 2);
+  assert.equal(requestCount(), 2);
+});
+
+test("a continuing cursor at the configured page limit rejects without returning partial data", async () => {
+  const { fetcher, requestCount } = paginatedRegistry(3);
+  await assert.rejects(
+    () => fetchMcpRegistry(fetcher, TEST_REGISTRY_URL, 2),
+    /exceeded 2 pages/,
+  );
+  assert.equal(requestCount(), 2);
+});
+
+test("MCP registry page limit configuration is bounded and rejects invalid values", () => {
+  assert.equal(parseMcpRegistryMaxPages(), 5000);
+  assert.equal(parseMcpRegistryMaxPages("1"), 1);
+  assert.equal(parseMcpRegistryMaxPages("6000"), 6000);
+  assert.equal(parseMcpRegistryMaxPages("20000"), 20_000);
+
+  for (const value of [
+    "",
+    "0",
+    "-1",
+    "1.5",
+    "1e3",
+    "NaN",
+    "Infinity",
+    " 100 ",
+    "20001",
+  ]) {
+    assert.throws(
+      () => parseMcpRegistryMaxPages(value),
+      /MCP_REGISTRY_MAX_PAGES must be an integer/,
+    );
+  }
+});
+
+test("invalid numeric page limits fail before fetching", async () => {
+  for (const maxPages of [0, -1, 1.5, NaN, Infinity, 20_001]) {
+    const { fetcher, requestCount } = paginatedRegistry(1);
+    await assert.rejects(
+      () => fetchMcpRegistry(fetcher, TEST_REGISTRY_URL, maxPages),
+      /MCP_REGISTRY_MAX_PAGES must be an integer/,
+    );
+    assert.equal(requestCount(), 0);
+  }
 });
 
 test("fetchMcpRegistry fails closed on malformed responses", async () => {

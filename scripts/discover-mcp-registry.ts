@@ -68,6 +68,26 @@ export interface McpRegistrySnapshot {
 
 const DEFAULT_BASE_URL = "https://registry.modelcontextprotocol.io";
 const PAGE_LIMIT = 100;
+const DEFAULT_MAX_PAGES = 5000;
+const MAX_ALLOWED_PAGES = 20_000;
+
+function validateMaxPages(maxPages: number): number {
+  if (
+    !Number.isSafeInteger(maxPages) ||
+    maxPages < 1 ||
+    maxPages > MAX_ALLOWED_PAGES
+  ) {
+    throw new Error(
+      `MCP_REGISTRY_MAX_PAGES must be an integer between 1 and ${MAX_ALLOWED_PAGES}`,
+    );
+  }
+  return maxPages;
+}
+
+export function parseMcpRegistryMaxPages(value?: string): number {
+  if (value === undefined) return DEFAULT_MAX_PAGES;
+  return validateMaxPages(/^[1-9]\d*$/.test(value) ? Number(value) : NaN);
+}
 
 function sanitizeEntry(
   entry: McpRegistryServerResponse,
@@ -94,7 +114,9 @@ function sanitizeEntry(
 export async function fetchMcpRegistry(
   fetcher: typeof fetch = fetch,
   baseUrl = DEFAULT_BASE_URL,
+  maxPages = DEFAULT_MAX_PAGES,
 ): Promise<McpRegistryServerResponse[]> {
+  validateMaxPages(maxPages);
   const servers: McpRegistryServerResponse[] = [];
   let cursor: string | undefined;
   const seenCursors = new Set<string>();
@@ -106,7 +128,11 @@ export async function fetchMcpRegistry(
     url.searchParams.set("version", "latest");
     if (cursor) url.searchParams.set("cursor", cursor);
 
-    if (++pageCount > 1000) throw new Error("MCP Registry exceeded 1000 pages");
+    if (++pageCount > maxPages) {
+      throw new Error(
+        `MCP Registry exceeded ${maxPages} pages; adjust MCP_REGISTRY_MAX_PAGES if more pages are expected`,
+      );
+    }
     const payload = (await fetchJson(
       url,
       {
@@ -160,7 +186,8 @@ export async function fetchMcpRegistry(
 
 async function main() {
   const baseUrl = process.env.MCP_REGISTRY_BASE_URL ?? DEFAULT_BASE_URL;
-  const servers = await fetchMcpRegistry(fetch, baseUrl);
+  const maxPages = parseMcpRegistryMaxPages(process.env.MCP_REGISTRY_MAX_PAGES);
+  const servers = await fetchMcpRegistry(fetch, baseUrl, maxPages);
   const snapshot: McpRegistrySnapshot = {
     source: "mcp-registry",
     apiVersion: "v0.1",
