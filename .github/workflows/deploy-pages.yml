@@ -67,7 +67,7 @@ jobs:
       - name: Restore last-known-good snapshots for code deployments
         id: restore
         if: github.event_name != 'workflow_run'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             generated/lmstudio-discovery.json
@@ -99,7 +99,7 @@ jobs:
 
       - name: Save bootstrapped snapshots after build verification
         if: steps.refresh.outputs.status == 'fresh'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             generated/lmstudio-discovery.json
