@@ -9,5 +9,5 @@ overrides:
   css-what: ^8.1.0
   "svgo>css-select": ^7.0.0
   "css-select@7>domutils": ^4.1.0
-  minimatch: ^11.0.8
+  minimatch: ^11.0.25
   "semver@7": ^7.8.6
